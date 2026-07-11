@@ -355,7 +355,167 @@ paths:
                       matcher: { type: number }
                       fill: { type: number }
 
-components:
+  /api/quiz/upload-pdf:
+    post:
+      tags: [Phase 3]
+      summary: Upload PDF and generate quiz from extracted text
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                pdf: { type: string, format: binary }
+                difficulty: { type: string, enum: [easy, medium, hard] }
+                count: { type: integer, minimum: 1, maximum: 15 }
+      responses:
+        '200': { description: "Generated quiz (source: pdf)" }
+        '422': { description: No extractable text }
+        '500': { description: AI not configured }
+
+  /api/quiz/share:
+    post:
+      tags: [Phase 3]
+      summary: Create shareable link for a quiz
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quizId: { type: string, format: uuid }
+                expiresInHours: { type: integer, minimum: 1, maximum: 8760 }
+                maxViews: { type: integer, minimum: 1 }
+      responses:
+        '201': { description: Share link created }
+
+  /api/quiz/shared/{slug}:
+    get:
+      tags: [Phase 3]
+      summary: Retrieve quiz via share link
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Quiz + view metadata }
+        '410': { description: Link expired or max views reached }
+
+  /api/quiz/leaderboard/{quizId}:
+    get:
+      tags: [Phase 3]
+      summary: Top scores for a quiz
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Leaderboard entries }
+
+  /api/achievements:
+    get:
+      tags: [Phase 3]
+      summary: User earned achievements
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Achievement list }
+
+  /api/quiz/export:
+    get:
+      tags: [Phase 3]
+      summary: Export attempt history (CSV/JSON)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: format
+          in: query
+          schema: { type: string, enum: [csv, json] }
+        - name: quizId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: CSV or JSON export }
+        '404': { description: No data }
+
+  /api/generate-quiz-multi-lang:
+    post:
+      tags: [Phase 3]
+      summary: Generate quiz in target language
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                topic: { type: string }
+                difficulty: { type: string, enum: [easy, medium, hard] }
+                count: { type: integer }
+                questionTypes: { type: array, items: { type: string } }
+                language: { type: string, enum: [en, id, es, fr, de, ja, zh] }
+      responses:
+        '200': { description: Generated quiz with language tag }
+
+  /api/quiz/pool:
+    post:
+      tags: [Phase 3]
+      summary: Question pool seed for client-side shuffle
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quizId: { type: string, format: uuid }
+                serveCount: { type: integer, minimum: 1, maximum: 20 }
+      responses:
+        '200': { description: Pool seed }
+
+  /api/webhooks:
+    post:
+      tags: [Phase 3]
+      summary: Register webhook
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string, format: uri }
+                event: { type: string, enum: [quiz.completed, quiz.generated, flashcard.due] }
+                secret: { type: string }
+      responses:
+        '201': { description: Webhook created }
+    get:
+      tags: [Phase 3]
+      summary: List user webhooks
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Webhook list }
+
+  /api/webhooks/{id}:
+    delete:
+      tags: [Phase 3]
+      summary: Delete webhook
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Deleted }
+
+
   securitySchemes:
     bearerAuth:
       type: http

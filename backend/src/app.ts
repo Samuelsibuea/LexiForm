@@ -15,6 +15,7 @@ import quizRouter from './routes/quiz';
 import healthRouter from './routes/health';
 import phase2Router from './routes/phase2';
 import phase2bcRouter from './routes/phase2bc';
+import phase3Router from './routes/phase3';
 import ltiRouter from './routes/lti';
 import authRouter from './routes/auth';
 import pushRouter from './routes/push';
@@ -81,6 +82,7 @@ export function createApp(): Application {
   // Routes
   app.use('/api', authRouter);
   app.use('/api', generateRouter);
+  app.use('/api', phase3Router);
   app.use('/api', quizRouter);
   app.use('/api', phase2Router);
   app.use('/api', phase2bcRouter);

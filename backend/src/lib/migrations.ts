@@ -113,6 +113,65 @@ const migrations: Migration[] = [
   },
 ];
 
+// ─ Migration v5: Phase 3 — sharing, leaderboard, achievements, webhooks, question pools
+
+migrations.push({
+  version: 5,
+  name: 'phase3_share_leaderboard_achievements_webhooks',
+  sql: `
+    -- Share links with expiry + view count
+    CREATE TABLE IF NOT EXISTS share_links (
+      id TEXT PRIMARY KEY,
+      quiz_id TEXT NOT NULL,
+      slug TEXT UNIQUE NOT NULL,
+      creator_id TEXT,
+      expires_at TEXT NOT NULL,
+      view_count INTEGER NOT NULL DEFAULT 0,
+      max_views INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_share_slug ON share_links(slug);
+    CREATE INDEX IF NOT EXISTS idx_share_quiz ON share_links(quiz_id);
+
+    -- Leaderboard per quiz
+    CREATE TABLE IF NOT EXISTS leaderboard (
+      id TEXT PRIMARY KEY,
+      quiz_id TEXT NOT NULL,
+      user_id TEXT,
+      user_name TEXT,
+      score REAL NOT NULL,
+      correct_count INTEGER NOT NULL,
+      total_questions INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_leaderboard_quiz ON leaderboard(quiz_id, score DESC);
+
+    -- Achievement system
+    CREATE TABLE IF NOT EXISTS achievements (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      earned_at TEXT NOT NULL,
+      meta TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_achievements_user ON achievements(user_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_achievements_user_type ON achievements(user_id, type);
+
+    -- Webhook subscriptions for quiz completion
+    CREATE TABLE IF NOT EXISTS webhooks (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      url TEXT NOT NULL,
+      event TEXT NOT NULL DEFAULT 'quiz.completed',
+      secret TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_webhooks_user ON webhooks(user_id);
+    CREATE INDEX IF NOT EXISTS idx_webhooks_event ON webhooks(event);
+  `,
+});
+
 /**
  * Run all pending migrations in a single transaction.
  * Safe to call on every startup — skips already-applied migrations.

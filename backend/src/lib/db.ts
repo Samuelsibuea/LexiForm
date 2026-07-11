@@ -336,8 +336,163 @@ export function startTtlCleanup(): NodeJS.Timeout | null {
 
 /** Stop TTL cleanup interval (for graceful shutdown). */
 export function stopTtlCleanup(): void {
-  // Called during graceful shutdown — interval handle is not stored globally,
-  // but clearInterval on the returned handle is handled by the caller.
-  // In production with persistence off, this is a no-op.
   logger.info('TTL cleanup stopped');
+}
+
+// ─ Share link operations (Phase 3) ───────────
+
+export interface ShareLinkRow {
+  id: string;
+  quiz_id: string;
+  slug: string;
+  creator_id: string | null;
+  expires_at: string;
+  view_count: number;
+  max_views: number | null;
+  created_at: string;
+}
+
+export function createShareLink(input: {
+  quizId: string;
+  slug: string;
+  creatorId?: string;
+  expiresAt: string;
+  maxViews?: number;
+}): ShareLinkRow {
+  const d = getDb();
+  if (!d) throw new Error('Persistence disabled');
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  d.prepare(
+    `INSERT INTO share_links (id, quiz_id, slug, creator_id, expires_at, view_count, max_views, created_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+  ).run(id, input.quizId, input.slug, input.creatorId ?? null, input.expiresAt, input.maxViews ?? null, now);
+  return { id, quiz_id: input.quizId, slug: input.slug, creator_id: input.creatorId ?? null, expires_at: input.expiresAt, view_count: 0, max_views: input.maxViews ?? null, created_at: now };
+}
+
+export function getShareLink(slug: string): ShareLinkRow | null {
+  const d = getDb();
+  if (!d) return null;
+  const row = d.prepare(`SELECT * FROM share_links WHERE slug = ?`).get(slug) as ShareLinkRow | undefined;
+  if (!row) return null;
+  if (row.expires_at < new Date().toISOString()) return null;
+  if (row.max_views !== null && row.view_count >= row.max_views) return null;
+  return row;
+}
+
+export function incrementShareView(slug: string): void {
+  const d = getDb();
+  if (!d) return;
+  d.prepare(`UPDATE share_links SET view_count = view_count + 1 WHERE slug = ?`).run(slug);
+}
+
+// ─ Leaderboard operations (Phase 3) ──────────
+
+export interface LeaderboardRow {
+  id: string;
+  quiz_id: string;
+  user_id: string | null;
+  user_name: string | null;
+  score: number;
+  correct_count: number;
+  total_questions: number;
+  created_at: string;
+}
+
+export function addToLeaderboard(input: {
+  quizId: string;
+  userId?: string;
+  userName?: string;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+}): void {
+  const d = getDb();
+  if (!d) return;
+  const id = crypto.randomUUID();
+  d.prepare(
+    `INSERT INTO leaderboard (id, quiz_id, user_id, user_name, score, correct_count, total_questions, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, input.quizId, input.userId ?? null, input.userName ?? null, input.score, input.correctCount, input.totalQuestions, new Date().toISOString());
+}
+
+export function getLeaderboard(quizId: string, limit = 10): LeaderboardRow[] {
+  const d = getDb();
+  if (!d) return [];
+  return d.prepare(
+    `SELECT * FROM leaderboard WHERE quiz_id = ? ORDER BY score DESC, created_at ASC LIMIT ?`,
+  ).all(quizId, limit) as LeaderboardRow[];
+}
+
+// ─ Achievement operations (Phase 3) ──────────
+
+export interface AchievementRow {
+  id: string;
+  user_id: string;
+  type: string;
+  earned_at: string;
+  meta: string | null;
+}
+
+export function grantAchievement(userId: string, type: string, meta?: Record<string, unknown>): boolean {
+  const d = getDb();
+  if (!d) return false;
+  const id = crypto.randomUUID();
+  try {
+    d.prepare(
+      `INSERT OR IGNORE INTO achievements (id, user_id, type, earned_at, meta) VALUES (?, ?, ?, ?, ?)`,
+    ).run(id, userId, type, new Date().toISOString(), meta ? JSON.stringify(meta) : null);
+    const changes = d.prepare(`SELECT changes() as c`).get() as { c: number };
+    return changes.c > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function getAchievements(userId: string): AchievementRow[] {
+  const d = getDb();
+  if (!d) return [];
+  return d.prepare(`SELECT * FROM achievements WHERE user_id = ? ORDER BY earned_at DESC`).all(userId) as AchievementRow[];
+}
+
+// ─ Webhook operations (Phase 3) ──────────────
+
+export interface WebhookRow {
+  id: string;
+  user_id: string;
+  url: string;
+  event: string;
+  secret: string | null;
+  active: number;
+  created_at: string;
+}
+
+export function createWebhook(input: { userId: string; url: string; event?: string; secret?: string }): WebhookRow {
+  const d = getDb();
+  if (!d) throw new Error('Persistence disabled');
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  d.prepare(
+    `INSERT INTO webhooks (id, user_id, url, event, secret, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)`,
+  ).run(id, input.userId, input.url, input.event ?? 'quiz.completed', input.secret ?? null, now);
+  return { id, user_id: input.userId, url: input.url, event: input.event ?? 'quiz.completed', secret: input.secret ?? null, active: 1, created_at: now };
+}
+
+export function getWebhooks(userId: string): WebhookRow[] {
+  const d = getDb();
+  if (!d) return [];
+  return d.prepare(`SELECT * FROM webhooks WHERE user_id = ? AND active = 1`).all(userId) as WebhookRow[];
+}
+
+export function getActiveWebhooks(event: string): WebhookRow[] {
+  const d = getDb();
+  if (!d) return [];
+  return d.prepare(`SELECT * FROM webhooks WHERE event = ? AND active = 1`).all(event) as WebhookRow[];
+}
+
+export function deleteWebhook(id: string, userId: string): boolean {
+  const d = getDb();
+  if (!d) return false;
+  const info = d.prepare(`DELETE FROM webhooks WHERE id = ? AND user_id = ?`).run(id, userId);
+  return info.changes > 0;
 }

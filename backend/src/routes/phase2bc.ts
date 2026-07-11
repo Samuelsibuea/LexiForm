@@ -21,6 +21,8 @@ import {
   getFlashcards,
   getDueFlashcards,
   updateFlashcardSM2,
+  addToLeaderboard,
+  grantAchievement,
 } from '../lib/db';
 import { config } from '../config';
 import { trackEvent } from '../lib/analytics';
@@ -137,6 +139,32 @@ router.post(
                 sm2NextReview: new Date().toISOString(),
               });
             }
+          }
+        }
+
+        // ─ Leaderboard entry (Phase 3 #3) ─
+        if (userId) {
+          addToLeaderboard({
+            quizId,
+            userId,
+            userName: req.user?.email || 'Anonymous',
+            score,
+            correctCount,
+            totalQuestions,
+          });
+        }
+
+        // ─ Achievement grants (Phase 3 #3) ─
+        if (userId) {
+          const priorAttempts = getQuizAttempts(userId, 1000);
+          // This attempt already saved → if length === 1, it's the first
+          if (priorAttempts.length === 1) {
+            grantAchievement(userId, 'first_quiz');
+          }
+          if (score >= 1) {
+            grantAchievement(userId, 'perfect_score');
+          } else if (score >= 0.8) {
+            grantAchievement(userId, 'high_score');
           }
         }
       }

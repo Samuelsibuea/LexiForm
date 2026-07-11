@@ -376,6 +376,75 @@ Review a flashcard and update its SM-2 spaced repetition schedule.
 
 ---
 
+## Phase 3 — Sharing, Leaderboard, PDF, Webhooks
+
+### POST /api/quiz/upload-pdf
+**Auth:** Optional. **Content-Type:** `multipart/form-data`.
+Upload PDF → extract text → AI-generated quiz.
+- Field: `pdf` (file, max 10MB)
+- Body: `difficulty` (easy|medium|hard), `count` (1-15), `questionTypes[]`
+→ 200: `{ ...QuizResponse, source: "pdf" }`
+→ 422: PDF has no extractable text (< 50 chars)
+→ 500: AI not configured
+
+### POST /api/quiz/share
+**Auth:** Optional. Create shareable link for a quiz.
+```json
+{ "quizId": "uuid", "expiresInHours": 48, "maxViews": 100 }
+```
+→ 201: `{ "id", "slug", "url": "/api/quiz/shared/:slug", "expiresAt", "maxViews" }`
+
+### GET /api/quiz/shared/:slug
+**Auth:** None. Retrieve quiz via share link (increments viewCount, enforces expiry/maxViews).
+→ 200: `{ "quizId", "viewCount", "maxViews", "expiresAt" }`
+→ 410: Link expired or max views reached
+
+### GET /api/quiz/leaderboard/:quizId
+**Auth:** None. Top scores for a quiz.
+→ 200: `{ "leaderboard": [{ "user_name", "score", "correct_count", "total_questions", "created_at" }], "count" }`
+
+### GET /api/achievements
+**Auth:** Required. User's earned achievements.
+→ 200: `{ "achievements": [{ "type", "earned_at", "meta" }], "count" }`
+Types: `first_quiz`, `perfect_score`, `high_score`
+
+### GET /api/quiz/export
+**Auth:** Required. Export attempt history.
+- Query: `format=csv|json`, `quizId` (optional filter)
+→ 200: CSV attachment `lexiform-history-:userId.csv` OR JSON
+
+### POST /api/generate-quiz-multi-lang
+**Auth:** Optional. Generate quiz in target language.
+```json
+{ "topic": "Photosynthesis", "difficulty": "easy", "count": 5, "questionTypes": ["multiple-choice"], "language": "id" }
+```
+`language`: en|id|es|fr|de|ja|zh
+→ 200: `{ ...QuizResponse, language }`
+
+### POST /api/quiz/pool
+**Auth:** Optional. Generate question pool seed for client-side shuffling.
+```json
+{ "quizId": "uuid", "serveCount": 10 }
+```
+→ 200: `{ "quizId", "serveCount", "seed", "randomized": true }`
+
+### POST /api/webhooks
+**Auth:** Required. Register webhook for events.
+```json
+{ "url": "https://...", "event": "quiz.completed", "secret": "optional" }
+```
+→ 201: `{ "id", "url", "event", "active" }`
+
+### GET /api/webhooks
+**Auth:** Required. List user's webhooks.
+→ 200: `{ "webhooks": [...], "count" }`
+
+### DELETE /api/webhooks/:id
+**Auth:** Required. Delete webhook.
+→ 204: No Content
+
+---
+
 ## Error Format (all errors)
 ```json
 {
