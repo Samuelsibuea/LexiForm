@@ -8,12 +8,14 @@ function freshDb(): Database.Database {
 }
 
 describe('Migration system', () => {
-  it('getAllMigrations returns 3 migrations', () => {
+  it('getAllMigrations returns 5 migrations', () => {
     const all = getAllMigrations();
-    expect(all.length).toBe(3);
+    expect(all.length).toBe(5);
     expect(all[0].name).toBe('initial_schema');
     expect(all[1].name).toBe('users_table');
     expect(all[2].name).toBe('push_subscriptions');
+    expect(all[3].name).toBe('quiz_attempts_and_flashcards');
+    expect(all[4].name).toBe('phase3_share_leaderboard_achievements_webhooks');
   });
 
   it('getSchemaVersion returns 0 on fresh db', () => {
@@ -22,18 +24,18 @@ describe('Migration system', () => {
     db.close();
   });
 
-  it('getPendingMigrations returns all 3 on fresh db', () => {
+  it('getPendingMigrations returns all 5 on fresh db', () => {
     const db = freshDb();
     const pending = getPendingMigrations(db);
-    expect(pending.length).toBe(3);
+    expect(pending.length).toBe(5);
     db.close();
   });
 
-  it('runMigrations applies all migrations → version 3', () => {
+  it('runMigrations applies all migrations → version 5', () => {
     const db = freshDb();
     runMigrations(db);
 
-    expect(getSchemaVersion(db)).toBe(3);
+    expect(getSchemaVersion(db)).toBe(5);
     expect(getPendingMigrations(db).length).toBe(0);
     db.close();
   });
@@ -41,9 +43,9 @@ describe('Migration system', () => {
   it('running migrations again is idempotent (no-op)', () => {
     const db = freshDb();
     runMigrations(db);
-    // Run again — should not error, version stays 3
+    // Run again — should not error, version stays 5
     runMigrations(db);
-    expect(getSchemaVersion(db)).toBe(3);
+    expect(getSchemaVersion(db)).toBe(5);
     expect(getPendingMigrations(db).length).toBe(0);
     db.close();
   });
@@ -97,10 +99,12 @@ describe('Migration system', () => {
     runMigrations(db);
 
     const rows = db.prepare('SELECT version, name FROM schema_migrations ORDER BY version').all() as { version: number; name: string }[];
-    expect(rows.length).toBe(3);
+    expect(rows.length).toBe(5);
     expect(rows[0]).toEqual({ version: 1, name: 'initial_schema' });
     expect(rows[1]).toEqual({ version: 2, name: 'users_table' });
     expect(rows[2]).toEqual({ version: 3, name: 'push_subscriptions' });
+    expect(rows[3]).toEqual({ version: 4, name: 'quiz_attempts_and_flashcards' });
+    expect(rows[4]).toEqual({ version: 5, name: 'phase3_share_leaderboard_achievements_webhooks' });
     db.close();
   });
 });
