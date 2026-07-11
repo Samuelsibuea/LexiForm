@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://lexiform.app/schemas/quiz.json",
+  "title": "QuizResponse",
+  "description": "LexiForm quiz payload. Single source of truth (mirrors src/quiz-types.ts).",
+  "type": "object",
+  "required": ["id", "questions", "generatedAt"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/Question" }
+    },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "generator": { "type": "string", "enum": ["mock", "llm"] },
+    "model": { "type": "string" }
+  },
+  "definitions": {
+    "Question": {
+      "type": "object",
+      "required": ["type", "id", "prompt", "explanation"],
+      "properties": {
+        "type": { "type": "string", "enum": ["mcq", "matcher", "fill"] },
+        "id": { "type": "string", "format": "uuid" },
+        "prompt": { "type": "string" },
+        "explanation": { "type": "string" }
+      },
+      "discriminator": { "propertyName": "type" },
+      "oneOf": [
+        { "$ref": "#/definitions/MCQQuestion" },
+        { "$ref": "#/definitions/MatcherQuestion" },
+        { "$ref": "#/definitions/FillInQuestion" }
+      ]
+    },
+    "MCQQuestion": {
+      "type": "object",
+      "required": ["type", "id", "prompt", "explanation", "options", "correctIndex"],
+      "properties": {
+        "type": { "const": "mcq" },
+        "id": { "type": "string", "format": "uuid" },
+        "prompt": { "type": "string" },
+        "explanation": { "type": "string" },
+        "options": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+        "correctIndex": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "MatcherQuestion": {
+      "type": "object",
+      "required": ["type", "id", "prompt", "explanation", "leftItems", "rightItems", "matches"],
+      "properties": {
+        "type": { "const": "matcher" },
+        "id": { "type": "string", "format": "uuid" },
+        "prompt": { "type": "string" },
+        "explanation": { "type": "string" },
+        "leftItems": { "type": "array", "items": { "type": "string" } },
+        "rightItems": { "type": "array", "items": { "type": "string" } },
+        "matches": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["leftIndex", "rightIndex"],
+            "properties": {
+              "leftIndex": { "type": "integer", "minimum": 0 },
+              "rightIndex": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "FillInQuestion": {
+      "type": "object",
+      "required": ["type", "id", "prompt", "explanation", "template", "blanks"],
+      "properties": {
+        "type": { "const": "fill" },
+        "id": { "type": "string", "format": "uuid" },
+        "prompt": { "type": "string" },
+        "explanation": { "type": "string" },
+        "template": { "type": "string" },
+        "blanks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["index", "answer"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "answer": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "GenerateQuizRequest": {
+      "type": "object",
+      "required": ["content"],
+      "properties": {
+        "content": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "options": {
+          "type": "object",
+          "properties": {
+            "questionCount": { "type": "integer", "minimum": 1, "maximum": 20, "default": 7 },
+            "typeRatios": {
+              "type": "object",
+              "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "generator": { "type": "string", "enum": ["mock", "llm"], "default": "mock" }
+          }
+        }
+      }
+    }
+  }
+}

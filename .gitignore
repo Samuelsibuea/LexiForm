@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Build outputs
+dist/
+*/dist/
+.next/
+*/.next/
+out/
+*/out/
+
+# Environment
+.env
+*/.env
+.env.local
+*/.env.local
+.env.*.local
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Test coverage
+coverage/
+*/coverage/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Misc
+.cache/
+.turbo/

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install
+        working-directory: backend
+        run: npm ci
+      - name: Build
+        working-directory: backend
+        run: npm run build
+      - name: Test with coverage (NFR-07 gate ≥80% stmt / ≥70% branch)
+        working-directory: backend
+        run: npm test -- --coverage
+        env:
+          USE_PERSISTENCE: 'false'
+      - name: Audit
+        working-directory: backend
+        run: npm audit --audit-level=high || true
+
+  docker:
+    needs: build-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        working-directory: backend
+        run: docker build -t lexiform-backend:ci .

@@ -1,0 +1,580 @@
+openapi: 3.0.3
+info:
+  title: LexiForm API
+  version: 0.2.0
+  description: |
+    Quiz platform API with AI-powered question generation, adaptive difficulty,
+    step-by-step explanations, spaced repetition flashcards, and persistence.
+servers:
+  - url: http://localhost:3000/api
+    description: Local development server
+
+paths:
+  # ─ MVP ──────────────
+  /generate-quiz:
+    post:
+      tags: [MVP]
+      summary: Generate quiz from text
+      operationId: generateQuiz
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateQuizRequest'
+      responses:
+        '200':
+          description: Quiz generated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuizResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /quiz/{id}:
+    get:
+      tags: [MVP]
+      summary: Retrieve quiz by ID
+      operationId: getQuizById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Quiz payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuizResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ─ Phase 2A: AI Generation ──────────
+  /generate-quiz-from-topic:
+    post:
+      tags: [AI Generation]
+      summary: Generate quiz from topic using Gemini AI
+      operationId: generateQuizFromTopic
+      description: |
+        Sends a topic string to Google Gemini API which generates structured
+        quiz questions. Requires GEMINI_API_KEY environment variable.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TopicGenerateRequest' }
+      responses:
+        '200':
+          description: AI-generated quiz
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuizResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502':
+          description: AI generation failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: AI not configured (missing API key)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  # ─ Phase 2B: Submit + Explain ───────────────
+  /quiz/submit:
+    post:
+      tags: [Adaptive Learning]
+      summary: Submit quiz answers and get score
+      operationId: submitQuiz
+      description: |
+        Scores answers, persists attempt, auto-generates flashcards from
+        wrong answers, and recommends next difficulty level.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuizSubmitRequest' }
+      responses:
+        '200':
+          description: Quiz scored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuizSubmitResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /quiz/explain:
+    post:
+      tags: [Adaptive Learning]
+      summary: Get step-by-step explanation for a wrong answer
+      operationId: explainAnswer
+      description: |
+        Uses Gemini AI to generate a step-by-step explanation of why the
+        correct answer is correct and the user's answer is wrong.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExplanationRequest' }
+      responses:
+        '200':
+          description: Step-by-step explanation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExplanationResponse' }
+        '502':
+          description: AI generation failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: AI not configured
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  # ─ Phase 2C: History, Stats, Flashcards ─────────────
+  /quiz/history:
+    get:
+      tags: [Progress Tracking]
+      summary: Get user's quiz attempt history
+      operationId: getQuizHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: Attempt history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  attempts:
+                    type: array
+                    items: { $ref: '#/components/schemas/QuizAttempt' }
+                  count: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /quiz/stats:
+    get:
+      tags: [Progress Tracking]
+      summary: Get aggregate user statistics
+      operationId: getUserStats
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User stats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalAttempts: { type: integer }
+                  avgScore: { type: number }
+                  totalQuestions: { type: integer }
+                  totalCorrect: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /flashcards:
+    get:
+      tags: [Spaced Repetition]
+      summary: List flashcards
+      operationId: getFlashcards
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+        - name: due
+          in: query
+          schema: { type: string, enum: ['true'] }
+          description: Filter to cards due for review
+      responses:
+        '200':
+          description: Flashcard list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  flashcards:
+                    type: array
+                    items: { $ref: '#/components/schemas/Flashcard' }
+                  count: { type: integer }
+
+  /flashcards/review:
+    post:
+      tags: [Spaced Repetition]
+      summary: Review a flashcard (SM-2 update)
+      operationId: reviewFlashcard
+      description: |
+        Updates the SM-2 spaced repetition schedule for a flashcard based
+        on the user's response quality.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FlashcardReview' }
+      responses:
+        '200':
+          description: Updated SM-2 state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FlashcardSM2State' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ─ Auth ─────────────
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                name: { type: string }
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current user
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      email: { type: string }
+                      name: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ─ Analytics (Legacy) ───────────────
+  /analytics/summary:
+    get:
+      tags: [Analytics]
+      summary: Analytics summary
+      operationId: analyticsSummary
+      responses:
+        '200':
+          description: Aggregated event counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  generated: { type: integer }
+                  completed: { type: integer }
+                  shared: { type: integer }
+
+  /adaptive:
+    post:
+      tags: [Analytics]
+      summary: Adaptive difficulty recommendation
+      operationId: recommendAdaptive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [score]
+              properties:
+                score: { type: number, minimum: 0, maximum: 1 }
+      responses:
+        '200':
+          description: Recommended difficulty profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  difficulty: { type: string, enum: [easy, medium, hard] }
+                  questionCount: { type: integer }
+                  typeRatios:
+                    type: object
+                    properties:
+                      mcq: { type: number }
+                      matcher: { type: number }
+                      fill: { type: number }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    GenerateQuizRequest:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string, maxLength: 2000 }
+        options:
+          type: object
+          properties:
+            questionCount: { type: integer, minimum: 1, maximum: 20, default: 7 }
+            typeRatios:
+              type: object
+              additionalProperties: { type: number }
+            generator: { type: string, enum: [mock, llm], default: mock }
+
+    TopicGenerateRequest:
+      type: object
+      required: [topic]
+      properties:
+        topic: { type: string, minLength: 2, maxLength: 200 }
+        difficulty: { type: string, enum: [easy, medium, hard], default: medium }
+        count: { type: integer, minimum: 1, maximum: 15, default: 5 }
+        questionTypes:
+          type: array
+          items: { type: string, enum: [multiple-choice, true-false, fill-blank] }
+
+    QuizResponse:
+      type: object
+      required: [id, questions, generatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        questions:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Question' }
+        generatedAt: { type: string, format: date-time }
+        generator: { type: string, enum: [mock, llm] }
+        model: { type: string }
+
+    Question:
+      type: object
+      properties:
+        type: { type: string }
+        id: { type: string, format: uuid }
+        prompt: { type: string }
+        explanation: { type: string }
+        options:
+          type: array
+          items: { type: string }
+        correctIndex: { type: integer, minimum: 0 }
+        blanks:
+          type: array
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              answer: { type: string }
+        matches:
+          type: array
+          items:
+            type: object
+            properties:
+              leftIndex: { type: integer }
+              rightIndex: { type: integer }
+
+    QuizSubmitRequest:
+      type: object
+      required: [quizId, answers]
+      properties:
+        quizId: { type: string, format: uuid }
+        topic: { type: string }
+        difficulty: { type: string, enum: [easy, medium, hard] }
+        answers:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [questionId]
+            properties:
+              questionId: { type: string, format: uuid }
+              selectedIndex: { type: integer, minimum: 0 }
+              textAnswer: { type: string }
+
+    QuizSubmitResponse:
+      type: object
+      properties:
+        attemptId: { type: string, format: uuid }
+        score: { type: number, minimum: 0, maximum: 1 }
+        correctCount: { type: integer }
+        totalQuestions: { type: integer }
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              questionId: { type: string, format: uuid }
+              correct: { type: boolean }
+              correctIndex: { type: integer }
+              correctAnswer: { type: string }
+              userAnswer: { type: string }
+        nextDifficulty: { type: string, enum: [easy, medium, hard] }
+        explanationsRequested: { type: boolean }
+
+    ExplanationRequest:
+      type: object
+      required: [question, correctAnswer, userAnswer]
+      properties:
+        question: { type: string }
+        correctAnswer: { type: string }
+        userAnswer: { type: string }
+
+    ExplanationResponse:
+      type: object
+      properties:
+        steps:
+          type: array
+          items: { type: string }
+        summary: { type: string }
+
+    QuizAttempt:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid, nullable: true }
+        quiz_id: { type: string, format: uuid }
+        topic: { type: string, nullable: true }
+        difficulty: { type: string }
+        score: { type: number }
+        total_questions: { type: integer }
+        correct_count: { type: integer }
+        answers: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Flashcard:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid, nullable: true }
+        quiz_id: { type: string, format: uuid, nullable: true }
+        front: { type: string }
+        back: { type: string }
+        topic: { type: string, nullable: true }
+        sm2_interval: { type: integer }
+        sm2_repetitions: { type: integer }
+        sm2_easiness: { type: number }
+        sm2_next_review: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    FlashcardReview:
+      type: object
+      required: [cardId, quality]
+      properties:
+        cardId: { type: string, format: uuid }
+        quality: { type: integer, minimum: 0, maximum: 3, description: '0=Again, 1=Hard, 2=Good, 3=Easy' }
+
+    FlashcardSM2State:
+      type: object
+      properties:
+        cardId: { type: string, format: uuid }
+        sm2_interval: { type: integer }
+        sm2_repetitions: { type: integer }
+        sm2_easiness: { type: number }
+        sm2_next_review: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string }
+        user:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string }
+            name: { type: string }
+
+    ErrorResponse:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+
+  responses:
+    BadRequest:
+      description: Malformed request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Authentication required or invalid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: Resource already exists
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InternalServerError:
+      description: Unexpected error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+security: []

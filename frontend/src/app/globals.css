@@ -1,0 +1,292 @@
+@import "tailwindcss";
+@import "@fontsource/outfit/400.css";
+@import "@fontsource/outfit/500.css";
+@import "@fontsource/outfit/600.css";
+@import "@fontsource/outfit/700.css";
+@import "@fontsource/outfit/800.css";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ──────────────
+   LexiForm — Playful Geometric Design System
+   "Stable Grid, Wild Decoration"
+   ────────────── */
+
+:root {
+  /* ─ Colors (Light Mode) ─ */
+  --bg: #FFFDF5;              /* Warm Cream */
+  --bg-surface: #FFFFFF;      /* Card/Paper */
+  --bg-muted: #F1F5F9;        /* Slate 100 */
+  --foreground: #1E293B;      /* Slate 800 */
+  --foreground-muted: #64748B; /* Slate 500 */
+  --border: #E2E8F0;          /* Slate 200 */
+  --border-strong: #1E293B;   /* Slate 800 — chunky borders */
+  --border-input: #CBD5E1;    /* Slate 300 */
+  --bg-input: #FFFFFF;        /* Input fields */
+
+  /* Accent system */
+  --accent: #8B5CF6;          /* Vivid Violet */
+  --accent-hover: #7C3AED;
+  --accent-soft: rgba(139, 92, 246, 0.12);
+  --accent-foreground: #FFFFFF;
+
+  /* Confetti colors (rotational) */
+  --secondary: #F472B6;       /* Hot Pink */
+  --secondary-soft: rgba(244, 114, 182, 0.12);
+  --tertiary: #FBBF24;        /* Amber/Yellow */
+  --tertiary-soft: rgba(251, 191, 36, 0.12);
+  --quaternary: #34D399;      /* Emerald/Mint */
+  --quaternary-soft: rgba(52, 211, 153, 0.12);
+
+  /* Semantic */
+  --success: #34D399;
+  --error: #EF4444;
+  --error-soft: rgba(239, 68, 68, 0.12);
+  --warning: #FBBF24;
+
+  /* ─ Radii ─ */
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-full: 9999px;
+
+  /* ─ Shadows (Hard, no blur) ─ */
+  --shadow-pop: 4px 4px 0px 0px #1E293B;
+  --shadow-pop-hover: 6px 6px 0px 0px #1E293B;
+  --shadow-pop-active: 2px 2px 0px 0px #1E293B;
+  --shadow-card: 8px 8px 0px 0px #E2E8F0;
+  --shadow-card-pink: 8px 8px 0px 0px #F472B6;
+  --shadow-card-amber: 8px 8px 0px 0px #FBBF24;
+  --shadow-card-mint: 8px 8px 0px 0px #34D399;
+  --shadow-card-violet: 8px 8px 0px 0px #8B5CF6;
+  --shadow-focus: 4px 4px 0px 0px var(--accent);
+
+  /* ─ Typography ─ */
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+
+  /* ─ Border ─ */
+  --border-width: 2px;
+
+  /* ─ Transitions ─ */
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 300ms;
+}
+
+/* ─ Dark Mode ─ */
+.dark {
+  --bg: #14111F;
+              /* Deep navy-purple */
+  --bg-surface: #1E1A2E;      /* Card surface — slightly lighter */
+  --bg-muted: #28233A;        /* Muted blocks */
+  --foreground: #F8FAFC;      /* Near-white text */
+  --foreground-muted: #94A3B8; /* Slate 400 for secondary text */
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: #2D2740;   /* Subtle dark border — NOT white */
+  --border-input: rgba(255, 255, 255, 0.12);
+  --bg-input: #28233A;        /* Input fields — slightly lighter than card */
+
+  /* Accent system */
+  --accent: #A78BFA;          /* Lighter violet for dark bg contrast */
+  --accent-hover: #8B5CF6;
+  --accent-soft: rgba(167, 139, 250, 0.15);
+  --accent-foreground: #FFFFFF;
+
+  /* Confetti colors — slightly brighter for dark mode */
+  --secondary: #F472B6;
+  --secondary-soft: rgba(244, 114, 182, 0.12);
+  --tertiary: #FCD34D;        /* Brighter amber */
+  --tertiary-soft: rgba(252, 211, 77, 0.12);
+  --quaternary: #34D399;
+  --quaternary-soft: rgba(52, 211, 153, 0.12);
+
+  /* Semantic */
+  --error: #F87171;
+  --error-soft: rgba(248, 113, 113, 0.12);
+
+  /* Shadows — subtle for dark mode */
+  --shadow-pop: 4px 4px 0px 0px rgba(0, 0, 0, 0.4);
+  --shadow-pop-hover: 6px 6px 0px 0px rgba(0, 0, 0, 0.4);
+  --shadow-pop-active: 2px 2px 0px 0px rgba(0, 0, 0, 0.4);
+  --shadow-card: 8px 8px 0px 0px rgba(0, 0, 0, 0.25);
+  --shadow-card-pink: 8px 8px 0px 0px rgba(244, 114, 182, 0.2);
+  --shadow-card-amber: 8px 8px 0px 0px rgba(252, 211, 77, 0.2);
+  --shadow-card-mint: 8px 8px 0px 0px rgba(52, 211, 153, 0.2);
+  --shadow-card-violet: 8px 8px 0px 0px rgba(139, 92, 246, 0.25);
+  --shadow-focus: 4px 4px 0px 0px var(--accent);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-muted: var(--bg-muted);
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-secondary: var(--secondary);
+  --color-tertiary: var(--tertiary);
+  --color-quaternary: var(--quaternary);
+  --color-success: var(--success);
+  --color-error: var(--error);
+  --color-warning: var(--warning);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-sans: var(--font-body);
+}
+
+/* ─ Base ─ */
+* {
+  border-color: var(--border);
+  border-width: 0;
+  border-style: solid;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "ss01", "cv01";
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ─ Dot Grid Pattern ─ */
+.dot-pattern {
+  background-image: radial-gradient(circle, var(--border-input) 1.5px, transparent 1.5px);
+  background-size: 24px 24px;
+}
+
+/* ─ Diagonal Stripes ─ */
+.stripe-pattern {
+  background-image: repeating-linear-gradient(
+    45deg,
+    var(--tertiary-soft),
+    var(--tertiary-soft) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+}
+
+/* ─ Focus Visible ─ */
+*:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ─ Skip Link ─ */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 8px;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
+  transition: top 0.2s var(--ease-bounce);
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+/* ─ Scrollbar ─ */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg-muted); }
+::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--accent-hover); }
+
+::selection {
+  background: var(--tertiary);
+  color: var(--border-strong);
+}
+
+/* ─ Animations ─ */
+@keyframes pop-in {
+ 0% { opacity: 0; transform: scale(0.8) translateY(8px); }
+ 60% { opacity: 1; transform: scale(1.05) translateY(-2px); }
+ 100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes wiggle {
+ 0%, 100% { transform: rotate(0deg); }
+ 25% { transform: rotate(3deg); }
+ 75% { transform: rotate(-3deg); }
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes float-slow {
+ 0%, 100% { transform: translateY(0px) rotate(0deg); }
+ 50% { transform: translateY(-12px) rotate(5deg); }
+}
+
+@keyframes float-medium {
+ 0%, 100% { transform: translateY(0px) rotate(0deg); }
+ 50% { transform: translateY(-8px) rotate(-3deg); }
+}
+
+@keyframes bounce-in {
+ 0% { opacity: 0; transform: scale(0.3); }
+ 50% { opacity: 1; transform: scale(1.1); }
+ 70% { transform: scale(0.95); }
+ 100% { transform: scale(1); }
+}
+
+.animate-pop-in { animation: pop-in 0.4s var(--ease-bounce) forwards; }
+.animate-wiggle:hover { animation: wiggle 0.4s ease-in-out; }
+.animate-marquee { animation: marquee 20s linear infinite; }
+.animate-float-slow { animation: float-slow 6s ease-in-out infinite; }
+.animate-float-medium { animation: float-medium 4s ease-in-out infinite; }
+.animate-bounce-in { animation: bounce-in 0.5s var(--ease-bounce) forwards; }
+
+/* ─ Utility: Blob Radius ─ */
+.blob-bubble {
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 0;
+}
+.blob-arch {
+  border-radius: var(--radius-full) var(--radius-full) 0 0;
+}
+
+/* ─ Reduced Motion ─ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
