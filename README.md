@@ -105,7 +105,7 @@
 - **Framework:** Next.js 16 (App Router)
 - **Styling:** Tailwind CSS + Radix UI
 - **State:** Zustand + localStorage persistence
-- **Testing:** Vitest (17 unit tests) + Playwright (7 E2E tests)
+- **Testing:** Vitest (28 unit tests) + Playwright (10 E2E screenshot tests)
 - **Design:** Playful Geometric design system with dark/light mode
 
 ---
