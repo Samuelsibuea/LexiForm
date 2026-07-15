@@ -7,6 +7,7 @@ let configured = false;
 
 export function initPush(): void {
   if (!config.vapidPublicKey || !config.vapidPrivateKey) {
+    configured = false;
     logger.warn('VAPID keys not set — push notifications disabled');
     return;
   }

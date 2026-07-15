@@ -79,13 +79,14 @@ export function createApp(): Application {
   });
   app.use('/api', limiter);
 
-  // Routes
+  // Routes — static /quiz/* paths (history, stats, submit, share, …) MUST mount
+  // before parameterized GET /quiz/:id, else Express treats "history" as an id.
   app.use('/api', authRouter);
   app.use('/api', generateRouter);
   app.use('/api', phase3Router);
-  app.use('/api', quizRouter);
   app.use('/api', phase2Router);
   app.use('/api', phase2bcRouter);
+  app.use('/api', quizRouter);
   app.use('/api', ltiRouter);
   app.use('/api', pushRouter);
   app.use('/api', metricsRouter);
