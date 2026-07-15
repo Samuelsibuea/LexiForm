@@ -10,9 +10,49 @@
 
 ## Screenshots
 
-<!-- TODO: Add screenshots after frontend polish -->
-<!-- ![Home](docs/screenshot-home.png) -->
-<!-- ![Quiz](docs/screenshot-quiz.png) -->
+### 🏠 Home — Quiz Generator
+*Generate quiz dari teks, topik AI, atau PDF. Pilih tipe soal, difficulty, dan bahasa.*
+
+![Home Light](docs/screenshots/home-light.png)
+![Home Dark](docs/screenshots/home-dark.png)
+
+### 📝 Quiz Generator (Form Filled)
+*Form diisi topik + konfigurasi siap generate.*
+
+![Generator Form](docs/screenshots/home-form-filled.png)
+
+### 🎯 Quiz Player
+*Soal MCQ, True/False, Fill-in-the-blank, dan Matcher dengan animasi bounce antar soal.*
+
+![Quiz Error State](docs/screenshots/quiz-error-state.png)
+
+### 🔐 Auth — Login & Register
+*Login dan register dengan desain Playful Geometric.*
+
+![Login](docs/screenshots/login.png)
+![Register](docs/screenshots/register.png)
+
+### 🏆 Leaderboard
+*Podium top-3 (🥇🥈🥉) + ranked list semua user. Highlight current user.*
+
+![Leaderboard](docs/screenshots/leaderboard.png)
+
+### 🃏 Flashcards (SM-2 Review)
+*Review kartu dengan rating Again / Hard / Good / Easy. SM-2 algorithm scheduling.*
+
+![Flashcards](docs/screenshots/flashcards.png)
+
+### 📱 Mobile Responsive
+*Semua halaman responsive — stack layout, reduced shadows, hidden dekorasi.*
+
+![Mobile View](docs/screenshots/home-mobile.png)
+
+### 🔗 Share Quiz
+*Share link dengan TTL expiry. Preview card + invalid/expired state handling.*
+
+![Share Invalid](docs/screenshots/share-invalid.png)
+
+> Screenshots diambil via Playwright automated testing suite.
 
 ---
 

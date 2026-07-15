@@ -9,6 +9,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Allow access via WSL IP for Playwright E2E tests
+  allowedDevOrigins: [
+    "172.31.118.148",
+    "localhost",
+    "127.0.0.1",
+  ],
 };
 
 export default nextConfig;

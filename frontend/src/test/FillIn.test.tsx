@@ -17,7 +17,8 @@ describe('FillIn Component', () => {
   it('renders template text', () => {
     render(<FillIn question={mockQuestion} onAnswered={vi.fn()} />);
 
-    expect(screen.getByText(/chemical symbol for gold/i)).toBeInTheDocument();
+    // Template is split into spans — check container text instead
+    expect(screen.getAllByText(/chemical symbol for gold/i).length).toBeGreaterThan(0);
   });
 
   it('renders input field for blank', () => {
