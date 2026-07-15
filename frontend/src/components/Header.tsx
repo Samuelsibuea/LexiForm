@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Moon, Sun, Sparkles, User, LogOut, Link2 } from 'lucide-react';
+import { Moon, Sun, Sparkles, User, LogOut, Link2, Trophy, Brain } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
 import { useQuizStore } from '../store/quizStore';
 import { useToast } from './Toast';
@@ -44,6 +44,28 @@ export function Header() {
 
         {/* Nav */}
         <nav className="flex items-center gap-2 sm:gap-3">
+          {/* Authenticated nav links */}
+          {isAuthenticated && (
+            <>
+              <Link
+                href="/leaderboard"
+                aria-label="Leaderboard"
+                className="hidden sm:flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--tertiary-soft)] px-3 py-1.5 text-sm font-bold text-[var(--foreground)] transition-all duration-300 ease-[var(--ease-bounce)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop)]"
+              >
+                <Trophy className="h-3.5 w-3.5 text-[var(--tertiary)]" strokeWidth={2.5} />
+                <span>Board</span>
+              </Link>
+              <Link
+                href="/flashcards"
+                aria-label="Flashcards"
+                className="hidden sm:flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--accent-soft)] px-3 py-1.5 text-sm font-bold text-[var(--foreground)] transition-all duration-300 ease-[var(--ease-bounce)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop)]"
+              >
+                <Brain className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={2.5} />
+                <span>Cards</span>
+              </Link>
+            </>
+          )}
+
           {/* Copy share link */}
           {pathname?.startsWith('/quiz/') && (
             <button

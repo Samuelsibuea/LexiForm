@@ -13,7 +13,9 @@ export type AnalyticsEvent =
   | 'auth_login'
   | 'auth_register'
   | 'push_subscribed'
-  | 'push_unsubscribed';
+  | 'push_unsubscribed'
+  | 'quiz_generated_topic'
+  | 'quiz_generated_pdf';
 
 interface EventProperties {
   [key: string]: string | number | boolean | undefined;

@@ -19,6 +19,7 @@ export function ScoreScreen({
   total: number;
   breakdown: Record<string, number>;
   quizId: string;
+  nextDifficulty?: 'easy' | 'medium' | 'hard';
   onTryAgain: () => void;
   onNewQuiz: () => void;
 }) {
@@ -35,7 +36,7 @@ export function ScoreScreen({
       .then(() => setRecorded(true))
       .catch(() => {});
 
-    getAdaptiveDifficulty(score)
+    getAdaptiveDifficulty({ score })
       .then(setAdaptive)
       .catch(() => {});
   }, [quizId, correct, total]);

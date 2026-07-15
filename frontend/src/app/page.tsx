@@ -4,14 +4,14 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useQuizStore } from '../store/quizStore';
-import { generateQuiz, ApiException } from '../lib/api';
+import { generateQuiz, generateFromTopic, uploadPdfQuiz, ApiException } from '../lib/api';
 import { useToast } from '../components/Toast';
 import { trackEvent } from '../lib/analytics';
 import {
   Sparkles, FileText, Brain, Share2, Shield,
-  ArrowRight, Zap, BookOpen, Trophy,
+  ArrowRight, Zap, BookOpen, Trophy, Upload, LayoutList, Hash,
 } from 'lucide-react';
-import type { QuestionType } from '../lib/types';
+import type { QuestionType, TopicGenerateRequest } from '../lib/types';
 
 const MAX = 2000;
 
@@ -90,6 +90,74 @@ export default function HomePage() {
     }
   };
 
+  // ── Topic tab state ──
+  const [activeTab, setActiveTab] = useState<'text' | 'topic'>('text');
+  const [topic, setTopic] = useState('');
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
+  const [language, setLanguage] = useState<'en' | 'id' | 'es' | 'fr' | 'de' | 'ja' | 'zh'>('en');
+  const [topicQuestionCount, setTopicQuestionCount] = useState(7);
+  const [topicLoading, setTopicLoading] = useState(false);
+
+  const canGenerateTopic = topic.trim().length >= 2 && !topicLoading;
+
+  const handleGenerateFromTopic = async () => {
+    if (!canGenerateTopic) return;
+    setTopicLoading(true);
+    try {
+      const req: TopicGenerateRequest = {
+        topic: topic.trim(),
+        difficulty,
+        language,
+        count: topicQuestionCount,
+        questionTypes,
+      };
+      const quiz = await generateFromTopic(req);
+      setQuiz(quiz, true);
+      trackEvent('quiz_generated_topic', {
+        topic: req.topic,
+        difficulty,
+        language,
+        question_count: quiz.questions.length,
+      });
+      router.push(`/quiz/${quiz.id}`);
+    } catch (err) {
+      if (err instanceof ApiException) {
+        showToast(err.message, 'error');
+      } else {
+        showToast('Failed to generate quiz from topic. Please try again.', 'error');
+      }
+      setTopicLoading(false);
+    }
+  };
+
+  // ── PDF upload ──
+  const pdfInputRef = React.useRef<HTMLInputElement>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPdfLoading(true);
+    try {
+      const quiz = await uploadPdfQuiz(file);
+      setQuiz(quiz, true);
+      trackEvent('quiz_generated_pdf', { filename: file.name });
+      router.push(`/quiz/${quiz.id}`);
+    } catch (err) {
+      if (err instanceof ApiException) {
+        showToast(err.message, 'error');
+      } else {
+        showToast('Failed to generate quiz from PDF. Please try again.', 'error');
+      }
+      setPdfLoading(false);
+    }
+    // reset so same file can be re-uploaded
+    e.target.value = '';
+  };
+
+  // ── Auth (read from store if available, fallback false) ──
+  const isAuthenticated = useQuizStore((s) => (s as any).isAuthenticated ?? false);
+
   return (
     <div className="relative min-h-screen overflow-hidden">
       {/* ─ Background Decorations ─ */}
@@ -152,6 +220,26 @@ export default function HomePage() {
                 Learn More
               </a>
             </div>
+
+            {/* Auth nav links */}
+            {isAuthenticated && (
+              <div className="mt-4 flex items-center gap-3">
+                <a
+                  href="/leaderboard"
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--quaternary)] px-4 py-1.5 text-xs font-bold text-[var(--border-strong)] shadow-[var(--shadow-pop)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop-hover)]"
+                >
+                  <Trophy className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  Leaderboard
+                </a>
+                <a
+                  href="/flashcards"
+                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] bg-[var(--secondary)] px-4 py-1.5 text-xs font-bold text-white shadow-[var(--shadow-pop)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop-hover)]"
+                >
+                  <BookOpen className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  Flashcards
+                </a>
+              </div>
+            )}
           </motion.div>
 
           {/* Right: input card */}
@@ -167,87 +255,265 @@ export default function HomePage() {
 
             <div className="rounded-2xl border-2 border-[var(--border-strong)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card-violet)]">
               {/* Card header */}
-              <div className="mb-4 flex items-center gap-3">
+              <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--border-strong)] bg-[var(--accent)]">
                   <Sparkles className="h-5 w-5 text-white" strokeWidth={2.5} />
                 </div>
                 <div>
                   <h2 className="font-[var(--font-display)] text-lg font-bold text-[var(--foreground)]">Quiz Generator</h2>
-                  <p className="text-xs text-[var(--foreground-muted)]">Paste text, get a quiz. It&apos;s that simple.</p>
+                  <p className="text-xs text-[var(--foreground-muted)]">Paste text or enter a topic — get a quiz instantly.</p>
                 </div>
               </div>
 
-              {/* Textarea */}
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                rows={5}
-                maxLength={MAX + 100}
-                placeholder="Paste your text, lecture notes, or enter a topic…"
-                aria-label="Quiz source text"
-                className={`
-                  w-full resize-none rounded-lg border-2 bg-[var(--bg-input)] px-4 py-3 text-sm text-[var(--foreground)]
-                  placeholder:text-[var(--foreground-muted)] placeholder:opacity-60
-                  transition-all duration-300 ease-[var(--ease-bounce)] focus:outline-none
-                  ${overLimit
-                    ? 'border-[var(--error)] shadow-[4px_4px_0px_0px_var(--error)]'
-                    : 'border-[var(--border-input)] focus:border-[var(--accent)] focus:shadow-[var(--shadow-focus)]'
-                  }
-                `}
-              />
-
-              {/* Bottom row */}
-              <div className="mt-3 flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span
-                    className="text-xs font-bold"
-                    style={{ color: overLimit ? 'var(--error)' : 'var(--foreground-muted)' }}
+              {/* ── Tabs ── */}
+              <div className="mb-5 flex gap-2" role="tablist" aria-label="Generator mode">
+                {(['text', 'topic'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    role="tab"
+                    aria-selected={activeTab === tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`
+                      flex items-center gap-1.5 rounded-full border-2 border-[var(--border-strong)] px-4 py-1.5 text-xs font-bold
+                      transition-all duration-200 ease-[var(--ease-bounce)]
+                      ${activeTab === tab
+                        ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-pop)]'
+                        : 'bg-[var(--bg-muted)] text-[var(--foreground-muted)] hover:bg-[var(--tertiary)] hover:text-[var(--border-strong)]'
+                      }
+                    `}
                   >
-                    {text.length} / {MAX}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="qcount" className="text-xs font-bold text-[var(--foreground-muted)]">
-                      Questions:
-                    </label>
-                    <select
-                      id="qcount"
-                      value={questionCount}
-                      onChange={(e) => setQuestionCount(Number(e.target.value))}
-                      className="rounded-lg border-2 border-[var(--border-input)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-bold text-[var(--foreground)] focus:border-[var(--accent)] focus:outline-none focus:shadow-[var(--shadow-focus)]"
-                    >
-                      {[3, 5, 7, 10, 15].map((n) => (
-                        <option key={n} value={n}>{n}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <button
-                  onClick={handleGenerate}
-                  disabled={!canGenerate}
-                  className={`
-                    inline-flex items-center gap-2 rounded-full border-2 border-[var(--border-strong)] px-5 py-2.5 text-sm font-bold
-                    transition-all duration-300 ease-[var(--ease-bounce)]
-                    ${canGenerate
-                      ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-pop)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop-hover)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[var(--shadow-pop-active)]'
-                      : 'bg-[var(--bg-muted)] text-[var(--foreground-muted)] cursor-not-allowed'
-                    }
-                  `}
-                >
-                  {loading ? (
-                    <>
-                      <Sparkles className="h-4 w-4 animate-spin" strokeWidth={2.5} />
-                      Generating…
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" strokeWidth={2.5} />
-                      Generate Quiz
-                      <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
-                    </>
-                  )}
-                </button>
+                    {tab === 'text' ? <FileText className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Hash className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                    {tab === 'text' ? 'Text' : 'Topic'}
+                  </button>
+                ))}
               </div>
+
+              {/* ── TEXT TAB ── */}
+              {activeTab === 'text' && (
+                <>
+                  <textarea
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    rows={5}
+                    maxLength={MAX + 100}
+                    placeholder="Paste your text, lecture notes, or article…"
+                    aria-label="Quiz source text"
+                    className={`
+                      w-full resize-none rounded-lg border-2 bg-[var(--bg-input)] px-4 py-3 text-sm text-[var(--foreground)]
+                      placeholder:text-[var(--foreground-muted)] placeholder:opacity-60
+                      transition-all duration-300 ease-[var(--ease-bounce)] focus:outline-none
+                      ${overLimit
+                        ? 'border-[var(--error)] shadow-[4px_4px_0px_0px_var(--error)]'
+                        : 'border-[var(--border-input)] focus:border-[var(--accent)] focus:shadow-[var(--shadow-focus)]'
+                      }
+                    `}
+                  />
+
+                  {/* PDF upload */}
+                  <div className="mt-2">
+                    <input
+                      ref={pdfInputRef}
+                      type="file"
+                      accept="application/pdf"
+                      className="sr-only"
+                      aria-label="Upload PDF"
+                      onChange={handlePdfUpload}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => pdfInputRef.current?.click()}
+                      disabled={pdfLoading}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[var(--border-input)] px-3 py-1 text-xs text-[var(--foreground-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
+                    >
+                      <Upload className="h-3 w-3" strokeWidth={2} />
+                      {pdfLoading ? 'Uploading…' : 'Upload PDF'}
+                    </button>
+                  </div>
+
+                  {/* Bottom row: char count + question count + generate */}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="text-xs font-bold"
+                        style={{ color: overLimit ? 'var(--error)' : 'var(--foreground-muted)' }}
+                      >
+                        {text.length} / {MAX}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <label htmlFor="qcount" className="text-xs font-bold text-[var(--foreground-muted)]">
+                          Questions:
+                        </label>
+                        <select
+                          id="qcount"
+                          value={questionCount}
+                          onChange={(e) => setQuestionCount(Number(e.target.value))}
+                          className="rounded-lg border-2 border-[var(--border-input)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-bold text-[var(--foreground)] focus:border-[var(--accent)] focus:outline-none focus:shadow-[var(--shadow-focus)]"
+                        >
+                          {[3, 5, 7, 10, 15].map((n) => (
+                            <option key={n} value={n}>{n}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={handleGenerate}
+                      disabled={!canGenerate}
+                      className={`
+                        inline-flex items-center gap-2 rounded-full border-2 border-[var(--border-strong)] px-5 py-2.5 text-sm font-bold
+                        transition-all duration-300 ease-[var(--ease-bounce)]
+                        ${canGenerate
+                          ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-pop)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop-hover)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[var(--shadow-pop-active)]'
+                          : 'bg-[var(--bg-muted)] text-[var(--foreground-muted)] cursor-not-allowed'
+                        }
+                      `}
+                    >
+                      {loading ? (
+                        <>
+                          <Sparkles className="h-4 w-4 animate-spin" strokeWidth={2.5} />
+                          Generating…
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-4 w-4" strokeWidth={2.5} />
+                          Generate Quiz
+                          <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {/* ── TOPIC TAB ── */}
+              {activeTab === 'topic' && (
+                <>
+                  {/* Topic input */}
+                  <input
+                    type="text"
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    placeholder="e.g. Photosynthesis, World War 2"
+                    aria-label="Quiz topic"
+                    className="w-full rounded-lg border-2 border-[var(--border-input)] bg-[var(--bg-input)] px-4 py-3 text-sm text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] placeholder:opacity-60 transition-all duration-300 ease-[var(--ease-bounce)] focus:border-[var(--accent)] focus:outline-none focus:shadow-[var(--shadow-focus)]"
+                  />
+
+                  {/* Difficulty pills */}
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-bold text-[var(--foreground-muted)]">Difficulty</p>
+                    <div className="flex gap-2" role="group" aria-label="Difficulty">
+                      {(['easy', 'medium', 'hard'] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setDifficulty(d)}
+                          aria-pressed={difficulty === d}
+                          className={`
+                            rounded-full border-2 border-[var(--border-strong)] px-3 py-1 text-xs font-bold capitalize
+                            transition-all duration-200 ease-[var(--ease-bounce)]
+                            ${difficulty === d
+                              ? d === 'easy'
+                                ? 'bg-[var(--quaternary)] text-[var(--border-strong)] shadow-[var(--shadow-pop)]'
+                                : d === 'medium'
+                                ? 'bg-[var(--tertiary)] text-[var(--border-strong)] shadow-[var(--shadow-pop)]'
+                                : 'bg-[var(--secondary)] text-white shadow-[var(--shadow-pop)]'
+                              : 'bg-[var(--bg-muted)] text-[var(--foreground-muted)] hover:bg-[var(--bg-surface)]'
+                            }
+                          `}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Language + question count row */}
+                  <div className="mt-4 flex flex-wrap items-center gap-4">
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="topic-lang" className="text-xs font-bold text-[var(--foreground-muted)]">
+                        Language:
+                      </label>
+                      <select
+                        id="topic-lang"
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value as 'en' | 'id' | 'es' | 'fr' | 'de' | 'ja' | 'zh')}
+                        className="rounded-lg border-2 border-[var(--border-input)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-bold text-[var(--foreground)] focus:border-[var(--accent)] focus:outline-none focus:shadow-[var(--shadow-focus)]"
+                      >
+                        {[
+                          { value: 'en', label: '🇺🇸 EN' },
+                          { value: 'id', label: '🇮🇩 ID' },
+                          { value: 'es', label: '🇪🇸 ES' },
+                          { value: 'fr', label: '🇫🇷 FR' },
+                          { value: 'de', label: '🇩🇪 DE' },
+                          { value: 'ja', label: '🇯🇵 JA' },
+                          { value: 'zh', label: '🇨🇳 ZH' },
+                        ].map((l) => (
+                          <option key={l.value} value={l.value}>{l.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="topic-qcount" className="text-xs font-bold text-[var(--foreground-muted)]">
+                        Questions:
+                      </label>
+                      <select
+                        id="topic-qcount"
+                        value={topicQuestionCount}
+                        onChange={(e) => setTopicQuestionCount(Number(e.target.value))}
+                        className="rounded-lg border-2 border-[var(--border-input)] bg-[var(--bg-surface)] px-2 py-1 text-xs font-bold text-[var(--foreground)] focus:border-[var(--accent)] focus:outline-none focus:shadow-[var(--shadow-focus)]"
+                      >
+                        {[3, 5, 7, 10, 15].map((n) => (
+                          <option key={n} value={n}>{n}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Question type pills */}
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-bold text-[var(--foreground-muted)]">Question types</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(['multiple-choice', 'true-false', 'fill-blank'] as QuestionType[]).map((qt) => (
+                        <span
+                          key={qt}
+                          className="rounded-full border-2 border-[var(--border-strong)] bg-[var(--bg-muted)] px-3 py-0.5 text-xs font-bold text-[var(--foreground-muted)]"
+                        >
+                          {qt === 'multiple-choice' ? 'Multiple Choice' : qt === 'true-false' ? 'True / False' : 'Fill in Blank'}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Generate from topic button */}
+                  <div className="mt-5 flex justify-end">
+                    <button
+                      onClick={handleGenerateFromTopic}
+                      disabled={!canGenerateTopic}
+                      className={`
+                        inline-flex items-center gap-2 rounded-full border-2 border-[var(--border-strong)] px-5 py-2.5 text-sm font-bold
+                        transition-all duration-300 ease-[var(--ease-bounce)]
+                        ${canGenerateTopic
+                          ? 'bg-[var(--secondary)] text-white shadow-[var(--shadow-pop)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[var(--shadow-pop-hover)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[var(--shadow-pop-active)]'
+                          : 'bg-[var(--bg-muted)] text-[var(--foreground-muted)] cursor-not-allowed'
+                        }
+                      `}
+                    >
+                      {topicLoading ? (
+                        <>
+                          <Sparkles className="h-4 w-4 animate-spin" strokeWidth={2.5} />
+                          Generating…
+                        </>
+                      ) : (
+                        <>
+                          <LayoutList className="h-4 w-4" strokeWidth={2.5} />
+                          Generate from Topic
+                          <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </motion.div>
         </div>
