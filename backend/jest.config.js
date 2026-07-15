@@ -3,8 +3,11 @@ module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   setupFiles: ['<rootDir>/src/tests/setup.ts'],
+  setupFilesAfterEnv: ['<rootDir>/src/tests/teardown.ts'],
   testMatch: ['**/tests/**/*.test.ts'],
   testTimeout: 20000,
+  forceExit: true,
+  detectOpenHandles: true,
   collectCoverage: true,
   collectCoverageFrom: [
     'src/**/*.ts',

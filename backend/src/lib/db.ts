@@ -7,6 +7,13 @@ import { runMigrations } from './migrations';
 
 let db: Database.Database | null = null;
 
+export function closeDb(): void {
+  if (db) {
+    db.close();
+    db = null;
+  }
+}
+
 export function getDb(): Database.Database | null {
   if (!config.usePersistence) return null;
   if (db) return db;
