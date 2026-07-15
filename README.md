@@ -37,11 +37,6 @@
 
 ![Leaderboard](docs/screenshots/leaderboard.png)
 
-### 🃏 Flashcards (SM-2 Review)
-*Review kartu dengan rating Again / Hard / Good / Easy. SM-2 algorithm scheduling.*
-
-![Flashcards](docs/screenshots/flashcards.png)
-
 ### 📱 Mobile Responsive
 *Semua halaman responsive — stack layout, reduced shadows, hidden dekorasi.*
 
