@@ -7,6 +7,7 @@ import type { FillInQuestion } from '../lib/types';
 const mockQuestion: FillInQuestion = {
   id: 'q3',
   type: 'fill-blank',
+  prompt: 'What is the chemical symbol for gold?',
   template: 'The chemical symbol for gold is {0}.',
   blanks: [{ index: 0, answer: 'Au' }],
   explanation: 'Au comes from the Latin word "aurum".',
